@@ -17,6 +17,14 @@
     - name: Install authentik
       ansible.builtin.include_tasks: "{{ role_path }}/tasks/install.yml"
 
+- name: Perform authentik LDAP firewall tasks
+  tags:
+    - setup-all
+    - setup-authentik
+    - install-all
+    - install-authentik
+  ansible.builtin.include_tasks: "{{ role_path }}/tasks/ldap_firewall.yml"
+
 - name: Perform authentik uninstallation tasks
   when: not authentik_enabled | bool
   tags:
