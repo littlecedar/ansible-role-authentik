@@ -1,0 +1,58 @@
+# SPDX-FileCopyrightText: 2026 Little Cedar
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+---
+- name: Install authentik LDAP firewall
+  when: authentik_enabled | bool and authentik_ldap_firewall_enabled | bool
+  block:
+    - name: Validate authentik LDAP firewall configuration
+      ansible.builtin.assert:
+        that:
+          - authentik_ldap_firewall_interfaces | length > 0
+          - authentik_ldap_firewall_ports | length > 0
+        fail_msg: >-
+          authentik_ldap_firewall_enabled is true, so
+          authentik_ldap_firewall_interfaces and authentik_ldap_firewall_ports must not be empty.
+
+    - name: Ensure authentik LDAP firewall systemd service is present
+      ansible.builtin.template:
+        src: "{{ role_path }}/templates/systemd/authentik-ldap-firewall.service.j2"
+        dest: "{{ devture_systemd_docker_base_systemd_path }}/{{ authentik_ldap_firewall_identifier }}.service"
+        mode: "0644"
+      register: authentik_ldap_firewall_service_result
+
+    - name: Ensure authentik LDAP firewall systemd service is enabled and active
+      ansible.builtin.systemd_service:
+        name: "{{ authentik_ldap_firewall_identifier }}.service"
+        enabled: true
+        state: "{{ 'restarted' if authentik_ldap_firewall_service_result.changed else 'started' }}"
+        daemon_reload: "{{ authentik_ldap_firewall_service_result.changed }}"
+      # In check mode a new unit file is not written, so systemd cannot find it yet.
+      ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Remove authentik LDAP firewall
+  when: not (authentik_enabled | bool and authentik_ldap_firewall_enabled | bool)
+  block:
+    - name: Check existence of authentik LDAP firewall systemd service
+      ansible.builtin.stat:
+        path: "{{ devture_systemd_docker_base_systemd_path }}/{{ authentik_ldap_firewall_identifier }}.service"
+      register: authentik_ldap_firewall_service_stat
+
+    - name: Ensure authentik LDAP firewall systemd service is stopped and disabled
+      when: authentik_ldap_firewall_service_stat.stat.exists | bool
+      ansible.builtin.systemd_service:
+        name: "{{ authentik_ldap_firewall_identifier }}.service"
+        enabled: false
+        state: stopped
+
+    - name: Ensure authentik LDAP firewall systemd service does not exist
+      ansible.builtin.file:
+        path: "{{ devture_systemd_docker_base_systemd_path }}/{{ authentik_ldap_firewall_identifier }}.service"
+        state: absent
+      register: authentik_ldap_firewall_service_removal_result
+
+    - name: Reload systemd after removing authentik LDAP firewall
+      when: authentik_ldap_firewall_service_removal_result.changed | bool
+      ansible.builtin.systemd_service:
+        daemon_reload: true

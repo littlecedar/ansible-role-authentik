@@ -440,3 +440,34 @@ authentik_docker_socket_proxy_container_cleanup_command: |
 # /Docker socket                                                       #
 #                                                                      #
 ########################################################################
+
+########################################################################
+#                                                                      #
+# LDAP firewall                                                        #
+#                                                                      #
+########################################################################
+
+# The LDAP outpost is created by authentik through the Docker socket, not
+# by this role, and its published ports bypass host firewalls such as UFW.
+# When enabled, this installs a systemd unit that drops traffic to those
+# ports arriving on the listed interfaces (DOCKER-USER and INPUT chains).
+# Traffic from other interfaces, such as local container bridges, is not affected.
+authentik_ldap_firewall_enabled: false
+
+authentik_ldap_firewall_identifier: "{{ authentik_identifier }}-ldap-firewall"
+
+# Host interfaces to block, for example: ['ens18']
+authentik_ldap_firewall_interfaces: []
+
+# Ports published on the host by the LDAP outpost (LDAP and LDAPS).
+authentik_ldap_firewall_ports: [389, 636]
+
+authentik_ldap_firewall_ipv6_enabled: "{{ devture_systemd_docker_base_ipv6_enabled }}"
+
+authentik_ldap_firewall_docker_service_name: "{{ devture_systemd_docker_base_docker_service_name | default('docker.service', true) }}"
+
+########################################################################
+#                                                                      #
+# /LDAP firewall                                                       #
+#                                                                      #
+########################################################################

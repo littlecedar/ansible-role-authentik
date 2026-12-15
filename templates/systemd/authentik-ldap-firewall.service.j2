@@ -1,0 +1,27 @@
+#jinja2: lstrip_blocks: True
+# SPDX-FileCopyrightText: 2026 Little Cedar
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+[Unit]
+Description=Block authentik LDAP outpost ports on {{ authentik_ldap_firewall_interfaces | join(', ') }}
+After={{ authentik_ldap_firewall_docker_service_name }}
+Requires={{ authentik_ldap_firewall_docker_service_name }}
+PartOf={{ authentik_ldap_firewall_docker_service_name }}
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+{% for cmd in (['iptables', 'ip6tables'] if authentik_ldap_firewall_ipv6_enabled | bool else ['iptables']) %}
+{% for iface in authentik_ldap_firewall_interfaces %}
+{% for port in authentik_ldap_firewall_ports %}
+ExecStart=/bin/sh -c '{{ cmd }} -C DOCKER-USER -i {{ iface }} -p tcp -m conntrack --ctorigdstport {{ port }} -j DROP 2>/dev/null || {{ cmd }} -I DOCKER-USER -i {{ iface }} -p tcp -m conntrack --ctorigdstport {{ port }} -j DROP'
+ExecStop=-{{ cmd }} -D DOCKER-USER -i {{ iface }} -p tcp -m conntrack --ctorigdstport {{ port }} -j DROP
+{% endfor %}
+ExecStart=/bin/sh -c '{{ cmd }} -C INPUT -i {{ iface }} -p tcp -m multiport --dports {{ authentik_ldap_firewall_ports | join(',') }} -j DROP 2>/dev/null || {{ cmd }} -I INPUT -i {{ iface }} -p tcp -m multiport --dports {{ authentik_ldap_firewall_ports | join(',') }} -j DROP'
+ExecStop=-{{ cmd }} -D INPUT -i {{ iface }} -p tcp -m multiport --dports {{ authentik_ldap_firewall_ports | join(',') }} -j DROP
+{% endfor %}
+{% endfor %}
+
+[Install]
+WantedBy={{ authentik_ldap_firewall_docker_service_name }}
